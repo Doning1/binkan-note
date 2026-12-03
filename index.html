@@ -2137,6 +2137,8 @@ add("eng",28,S("수심이 깊어질수록 커지는 압력",sv(640,262,(()=>{ co
 
 /* 기존 그림 자료 위치에 새 그림을 넣기 */
 Object.entries(FIG).forEach(([sid,m])=>Object.entries(m).forEach(([ui,figs])=>{ const i=+ui; if(VIS[sid] && VIS[sid][i]) VIS[sid][i].unshift(...figs); }));
+/* 사진은 한눈에 보기 맨 위에 (스크롤하지 않아도 바로 보이게) */
+VIS.hk.forEach(a=>a.sort((x,y)=>(y.k==="photo")-(x.k==="photo")));
 VIS.saA[3]=VIS.saA[3].filter(v=>!(v.k==="bars" && /고령화/.test(v.h)));
 
 /* ───────── 개념 사전: 단어를 누르면 뜻을 보여 줌 [키(| 로 여러 개), 제목, 설명, 과목] · 영어 제외 ───────── */
