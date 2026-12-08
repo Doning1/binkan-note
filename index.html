@@ -143,6 +143,11 @@ legend{font-weight:700;margin-bottom:6px;padding:0}
 .gt{border:0;background:none;padding:0;font:inherit;color:inherit;text-decoration:underline dotted var(--c);text-underline-offset:3px;text-decoration-thickness:1.5px;cursor:help}
 #gloss{border:0;padding:0;border-radius:16px;background:var(--card);color:var(--ink);width:min(520px,calc(100vw - 32px));box-shadow:0 18px 50px rgba(0,0,0,.28)}
 .yr{gap:10px}
+.inf{gap:10px;border-color:color-mix(in srgb,var(--saB) 45%,var(--line))}
+.inf-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.inf-top>div{flex:1 1 220px}.inf-top h2{font-size:1.25rem}
+.inf-opt{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.82rem}.inf-opt span{color:var(--muted);font-weight:700;margin-left:4px}
+.inf-opt button{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:3px 10px;font-size:.82rem;font-weight:700}.inf-opt button[aria-pressed="true"]{background:var(--saB);border-color:var(--saB);color:#fff}
+.inf .pq{margin-top:0}
 .pq{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;background:var(--card);margin-top:10px}
 .pq-h{font-weight:700;color:var(--c)}
 .pq-q{margin:0;font-size:.95rem}
@@ -405,6 +410,7 @@ legend{font-weight:700;margin-bottom:6px;padding:0}
   <section id="view-study" class="view" style="display:flex;flex-direction:column;gap:14px">
     <div class="subjects" id="study-subjects"></div>
     <section class="panel yr" id="hk-year" hidden></section>
+    <section class="panel inf" id="sa-inf" hidden></section>
     <div class="panel">
       <div class="row">
         <div class="grow"><select id="study-unit" aria-label="단원 선택"></select></div>
@@ -2902,7 +2908,7 @@ $("#tl-h").onchange=renderTL;
 function renderStudySubjects(){ const box=$("#study-subjects"); box.innerHTML="";
   SUBJECTS.forEach(s=>box.appendChild(subjChip(s,s.id===st.sub,()=>{ st.sub=s.id; st.unit=0; renderStudy(); }))); }
 function renderStudy(){
-  renderStudySubjects(); renderYear(); const sub=SUBJ[st.sub]; if(st.unit>=sub.units.length) st.unit=0;
+  renderStudySubjects(); renderYear(); renderInf(); const sub=SUBJ[st.sub]; if(st.unit>=sub.units.length) st.unit=0;
   const sel=$("#study-unit"); sel.innerHTML=sub.units.map((u,i)=>{ const s=unitStat(sub.id,i); const done=s.acc!==null && s.acc>=.8 && s.tried>=s.n/2;
     return `<option value="${i}">${done?"✔ ":""}${esc(u.t)}</option>`; }).join(""); sel.value=st.unit;
   const u=sub.units[st.unit];
@@ -2929,6 +2935,107 @@ function renderStudy(){
   $("#prev-unit").disabled=st.unit===0; $("#next-unit").disabled=st.unit===sub.units.length-1;
   store.set("bn-study",st);
 }
+/* ───────── 비교 우위·절대 우위 무한 연습: 숫자가 매번 바뀌는 문제 생성기 ───────── */
+const INF_GOODS=[["쌀","옷"],["컴퓨터","밀"],["신발","가방"],["자동차","의류"],["반도체","커피"],["X재","Y재"],["스마트폰","옷"],["오렌지","선풍기"],["치즈","와인"],["A재","B재"]];
+const INF_NAT=[["갑국","을국"],["A국","B국"]];
+const rint=(a,b)=>a+Math.floor(Math.random()*(b-a+1)), pick=a=>a[Math.floor(Math.random()*a.length)];
+const gcd=(a,b)=>b?gcd(b,a%b):a, lcm=(a,b)=>a/gcd(a,b)*b;
+const frac=(n,d)=>{ const g=gcd(n,d); n/=g; d/=g; return d===1?String(n):`${n}/${d}`; };
+const fval=t=>{ const x=String(t).replace(/\s/g,"").replace(/½/g,"1/2").replace(/¼/g,"1/4").replace(/¾/g,"3/4").replace(/⅓/g,"1/3").replace(/(명|단위|개|켤레|대|벌|kg)$/,""); let m;
+  if((m=x.match(/^(\d+)과(\d+)\/(\d+)$/))) return +m[1]+ +m[2]/ +m[3];
+  if((m=x.match(/^(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/))) return +m[1]/ +m[2];
+  return /^\d+(\.\d+)?$/.test(x) ? +x : NaN; };
+const natN=t=>{ let x=String(t).replace(/\s/g,"").toUpperCase(); if(/^[갑을AB]$/.test(x)) x+="국"; return x; };
+let inf=Object.assign({open:false,kind:"all",data:"all",solved:0,streak:0,best:0}, store.get("bn-inf",{})), infQ=null;
+const saveInf=()=>store.set("bn-inf",{open:inf.open,kind:inf.kind,data:inf.data,solved:inf.solved,streak:inf.streak,best:inf.best});
+function infMake(){
+  const kinds=inf.kind==="all"?["basic","basic","basic","range","spec"]:[inf.kind];
+  const kind=pick(kinds), [g1,g2]=pick(INF_GOODS), [n1,n2]=(g1==="A재"?INF_NAT[0]:pick(INF_NAT));
+  const type = kind==="basic" ? (inf.data==="all"?pick(["cost","qty"]):inf.data) : "cost";
+  let a,b; // a=[재화1,재화2] of 나라1, b= 나라2
+  for(let k=0;k<200;k++){ a=[rint(1,9),rint(1,9)]; b=[rint(1,9),rint(1,9)];
+    if(a[0]===b[0]||a[1]===b[1]) continue; if(a[0]*b[1]===a[1]*b[0]) continue;
+    if(kind==="spec"){ const sa=(a[0]*b[1]<a[1]*b[0])?0:1, sb=1-sa, L=lcm(a[sa],b[sb]); if(L>12) continue; }
+    break; }
+  const unit = type==="cost" ? "명" : "개";
+  // 기회비용: [나라][재화] = 다른 재화 몇 단위
+  const oc = type==="cost" ? [[[a[0],a[1]],[a[1],a[0]]],[[b[0],b[1]],[b[1],b[0]]]] : [[[a[1],a[0]],[a[0],a[1]]],[[b[1],b[0]],[b[0],b[1]]]];
+  const ocv=(i,j)=>oc[i][j][0]/oc[i][j][1], ocs=(i,j)=>frac(oc[i][j][0],oc[i][j][1]);
+  const abs=j=> type==="cost" ? (a[j]<b[j]?n1:n2) : (a[j]>b[j]?n1:n2);
+  const comp=j=> ocv(0,j)<ocv(1,j)?n1:n2;
+  const G=[g1,g2], tb=[["",g1,g2],[n1,a[0]+unit,a[1]+unit],[n2,b[0]+unit,b[1]+unit]];
+  const how = type==="cost" ? "해당 재화를 분자에(해당 ÷ 다른 재화)" : "해당 재화를 분모에(다른 재화 ÷ 해당)";
+  const ocLine=j=>`${G[j]} 1단위: ${n1} ${type==="cost"?`${oc[0][j][0]}/${oc[0][j][1]}`:`${oc[0][j][0]}/${oc[0][j][1]}`} = ${G[1-j]} ${ocs(0,j)}, ${n2} ${oc[1][j][0]}/${oc[1][j][1]} = ${G[1-j]} ${ocs(1,j)} → ${comp(j)}이 더 작음`;
+  let q,qs=[],sol=[];
+  if(kind==="basic"){
+    q = type==="cost" ? `${g1}와 ${g2} 1단위를 생산하는 데 필요한 노동자 수예요.` : `노동자 1명이(또는 한 나라가) 하루에 생산할 수 있는 최대 생산량이에요.`;
+    qs=[[`${g1}의 절대 우위`,abs(0),"nat"],[`${g2}의 절대 우위`,abs(1),"nat"],
+        [`${n1} ${g1} 1단위의 기회비용 = ${g2} ( )`,ocs(0,0),"num"],[`${n2} ${g1} 1단위의 기회비용 = ${g2} ( )`,ocs(1,0),"num"],
+        [`${n1} ${g2} 1단위의 기회비용 = ${g1} ( )`,ocs(0,1),"num"],[`${n2} ${g2} 1단위의 기회비용 = ${g1} ( )`,ocs(1,1),"num"],
+        [`${g1}의 비교 우위`,comp(0),"nat"],[`${g2}의 비교 우위`,comp(1),"nat"]];
+    sol=[`${type==="cost"?"생산비 자료(필요한 노동자 수)":"생산량 자료(만들 수 있는 양)"} → 기회비용은 ${how}`,
+      `절대 우위: ${type==="cost"?"생산비가 적은":"생산량이 많은"} 나라 → ${g1} ${a[0]} vs ${b[0]} → ${abs(0)}, ${g2} ${a[1]} vs ${b[1]} → ${abs(1)}`+(abs(0)===abs(1)?` (${abs(0)}이 두 재화 모두 절대 우위)`:""),
+      ocLine(0), ocLine(1), `비교 우위: ${g1} ${comp(0)}, ${g2} ${comp(1)}`+(abs(0)===abs(1)?` → 두 재화 모두 절대 우위가 없는 나라도 비교 우위가 있어요.`:"")];
+  } else if(kind==="range"){
+    const lo=Math.min(ocv(0,0),ocv(1,0)), hi=Math.max(ocv(0,0),ocv(1,0)), los=ocv(0,0)<ocv(1,0)?ocs(0,0):ocs(1,0), his=ocv(0,0)<ocv(1,0)?ocs(1,0):ocs(0,0);
+    const cands=[0.5,1,1.5,2,2.5,3,4,5,1/3,2/3,1/4,3/4,6,8].filter(r=>Math.abs(r-lo)>1e-9&&Math.abs(r-hi)>1e-9);
+    const r=pick(cands), inside=r>lo&&r<hi, rs=(Number.isInteger(r)?String(r):({0.5:"1/2",1.5:"3/2",2.5:"5/2"}[r]||frac(Math.round(r*12),12)));
+    const ex=comp(0), im=ex===n1?n2:n1;
+    q=`${g1}와 ${g2} 1단위를 생산하는 데 필요한 노동자 수예요. 두 나라가 비교 우위 재화에 특화해 무역해요.`;
+    qs=[[`${g1}의 비교 우위(${g1}를 수출하는 나라)`,ex,"nat"],[`두 나라 모두 이익인 교역 조건: ${g1} 1단위당 ${g2} ( )보다 크고`,los,"num"],[`… ${g2} ( )보다 작다`,his,"num"],[`${g1} 1 : ${g2} ${rs}이면 두 나라 모두 이익이다 (O/X)`,inside?"O":"X","ox"]];
+    sol=[`${g1} 1단위의 기회비용: ${n1} ${ocs(0,0)}, ${n2} ${ocs(1,0)} (${g2} 단위) → ${ex}이 ${g1} 수출`,
+      `교역 조건은 두 나라 기회비용 사이에 있어야 둘 다 이익 → ${g2} ${los} < ${g1} 1단위 값 < ${g2} ${his}`,
+      `${ex}: ${g2} ${ex===n1?ocs(0,0):ocs(1,0)}만 포기하고 만든 ${g1}을 그보다 비싸게 팔아야 이익`,
+      `${im}: 직접 만들면 ${g2} ${im===n1?ocs(0,0):ocs(1,0)}이 드는 ${g1}을 그보다 싸게 사야 이익`,
+      `${rs}은(는) ${inside?"범위 안 → O":"범위 밖 → 한 나라가 손해 → X"}`];
+  } else {
+    const sa=ocv(0,0)<ocv(1,0)?0:1, sb=1-sa, n=lcm(a[sa],b[sb])*(lcm(a[sa],b[sb])<=6?pick([1,2]):1);
+    const LA=n*(a[0]+a[1]), LB=n*(b[0]+b[1]), PA=LA/a[sa], PB=LB/b[sb];
+    q=`${g1}와 ${g2} 1단위를 생산하는 데 필요한 노동자 수예요. 특화 전에 두 나라는 두 재화를 각각 ${n}단위씩 생산·소비하고, 노동자는 모두 이 일에만 쓰여요.`;
+    qs=[[`${n1}의 노동자 수(명)`,String(LA),"num"],[`${n2}의 노동자 수(명)`,String(LB),"num"],[`${n1}이 특화할 재화`,G[sa],"good"],
+        [`비교 우위 재화에 특화하면 ${n1}이 생산하는 ${G[sa]}의 양`,String(PA),"num"],[`비교 우위 재화에 특화하면 ${n2}이 생산하는 ${G[sb]}의 양`,String(PB),"num"]];
+    sol=[`노동자 수: ${n1} ${a[0]}×${n} + ${a[1]}×${n} = ${LA}명, ${n2} ${b[0]}×${n} + ${b[1]}×${n} = ${LB}명`, ocLine(0), ocLine(1),
+      `${n1}은 ${G[sa]}, ${n2}는 ${G[sb]}에 특화`,
+      `${n1}: 노동자 ${LA}명 ÷ ${a[sa]}명 = ${G[sa]} ${PA}단위, ${n2}: ${LB}명 ÷ ${b[sb]}명 = ${G[sb]} ${PB}단위`,
+      `특화 전 두 나라 합계는 ${G[sa]}·${G[sb]} 각 ${2*n}단위 → 특화 후 ${G[sa]} ${PA}, ${G[sb]} ${PB}단위로 늘어남(교환하면 두 나라 모두 이익)`];
+  }
+  return {kind,type,q,tb,qs,sol};
+}
+function infCheck(want,got,kind){ if(!String(got).trim()) return false;
+  if(kind==="num"){ const v=fval(got), w=fval(want); return !isNaN(v) && Math.abs(v-w)<1e-6; }
+  if(kind==="nat") return natN(got)===natN(want);
+  if(kind==="ox") return String(got).trim().toUpperCase()===want;
+  return String(got).replace(/\s/g,"")===String(want).replace(/\s/g,""); }
+function renderInf(){ const box=$("#sa-inf"); if(st.sub!=="saB"){ box.hidden=true; return; } box.hidden=false;
+  if(!inf.open){ box.innerHTML=`<div class="inf-top"><div><h2>절대 우위·비교 우위 무한 연습</h2><p class="help">숫자와 정답이 매번 새로 바뀌는 계산 문제를 끝없이 풀 수 있어요. 지금까지 다 맞힌 문제 ${inf.solved}개 · 최고 연속 ${inf.best}개</p></div><button class="btn primary" type="button" data-inf="open">연습 시작</button></div>`; return; }
+  if(!infQ) infQ=infMake(); const Q=infQ, KN={basic:"기본(절대·비교 우위, 기회비용)",range:"교역 조건 범위",spec:"특화와 생산량"};
+  box.innerHTML=`<div class="inf-top"><div><h2>절대 우위·비교 우위 무한 연습</h2><p class="help">다 맞힌 문제 <b>${inf.solved}</b>개 · 연속 <b>${inf.streak}</b>개 · 최고 연속 ${inf.best}개</p></div><button class="btn sm" type="button" data-inf="close">접기</button></div>
+   <div class="inf-opt"><span>유형</span>${[["all","전부 섞기"],["basic","기본"],["range","교역 조건"],["spec","특화"]].map(([k,n])=>`<button type="button" data-kind="${k}" aria-pressed="${inf.kind===k}">${n}</button>`).join("")}
+    <span>자료</span>${[["all","섞기"],["cost","생산비"],["qty","생산량"]].map(([k,n])=>`<button type="button" data-data="${k}" aria-pressed="${inf.data===k}">${n}</button>`).join("")}</div>
+   <div class="pq" style="--c:var(--saB)"><div class="pq-h">${KN[Q.kind]} · ${Q.type==="cost"?"생산비 자료":"생산량 자료"}</div><p class="pq-q">${esc(Q.q)}</p>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr>${Q.tb[0].map(h=>`<th scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>${Q.tb.slice(1).map(r=>`<tr>${r.map((c,i)=>i?`<td>${esc(c)}</td>`:`<th scope="row">${esc(c)}</th>`).join("")}</tr>`).join("")}</tbody></table></div>
+    <div class="pq-a">${Q.qs.map(([l],i)=>`<label><span>${esc(l)}</span><input type="text" autocomplete="off" data-i="${i}"><b class="mk" aria-live="polite"></b></label>`).join("")}</div>
+    <p class="help">분수는 1/2처럼, 나라는 갑·을·A·B만 써도 돼요.</p>
+    <div class="row"><button class="btn primary sm" type="button" data-inf="chk">채점하기</button><button class="btn sm" type="button" data-inf="sol">풀이 보기</button><button class="btn sm" type="button" data-inf="next">다음 문제 (숫자 바꾸기)</button></div>
+    <div class="pq-sol" hidden><b>풀이</b><ol>${Q.sol.map(x=>`<li>${esc(x)}</li>`).join("")}</ol><p class="pq-ans">정답: ${Q.qs.map(([l,a])=>`${esc(l.replace(/\(\s*\)/,"( "+a+" )"))}${/\(\s*\)/.test(l)?"":` → <b>${esc(a)}</b>`}`).join(" · ")}</p></div></div>`;
+}
+$("#sa-inf").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; const box=$("#sa-inf");
+  if(b.dataset.kind){ inf.kind=b.dataset.kind; infQ=null; saveInf(); renderInf(); return; }
+  if(b.dataset.data){ inf.data=b.dataset.data; infQ=null; saveInf(); renderInf(); return; }
+  const a=b.dataset.inf; if(!a) return;
+  if(a==="open"){ inf.open=true; saveInf(); renderInf(); return; }
+  if(a==="close"){ inf.open=false; saveInf(); renderInf(); return; }
+  if(a==="next"){ infQ=infMake(); renderInf(); box.scrollIntoView({block:"start",behavior:"smooth"}); const f=box.querySelector("input"); if(f) f.focus({preventScroll:true}); return; }
+  if(a==="sol"){ box.querySelector(".pq-sol").hidden=false; if(!infQ.checked){ inf.streak=0; saveInf(); } return; }
+  if(a==="chk"){ let ok=0; box.querySelectorAll(".pq-a input").forEach(i=>{ const [,want,kind]=infQ.qs[+i.dataset.i]; const g=infCheck(want,i.value,kind); if(g) ok++;
+      const m=i.parentElement.querySelector(".mk"); m.textContent=i.value.trim()?(g?"정답":"오답"):"빈칸"; m.className="mk "+(g?"ok":"no"); });
+    box.querySelector(".pq-sol").hidden=false;
+    if(!infQ.checked){ infQ.checked=true; if(ok===infQ.qs.length){ inf.solved++; inf.streak++; inf.best=Math.max(inf.best,inf.streak); sfx("ok"); gain(5,b); } else { inf.streak=0; sfx("no"); } saveInf();
+      const h=box.querySelector(".inf-top .help"); if(h) h.innerHTML=`다 맞힌 문제 <b>${inf.solved}</b>개 · 연속 <b>${inf.streak}</b>개 · 최고 연속 ${inf.best}개`; }
+    else if(ok===infQ.qs.length) sfx("ok");
+  } });
+$("#sa-inf").addEventListener("keydown",e=>{ if(e.key==="Enter" && e.target.matches(".pq-a input")){ e.preventDefault(); const ins=[...$("#sa-inf").querySelectorAll(".pq-a input")], k=ins.indexOf(e.target); if(k<ins.length-1) ins[k+1].focus(); else $("#sa-inf [data-inf=chk]").click(); } });
+
 /* 계산 연습 단원: 답을 쓰고 채점하면 풀이가 열림 */
 const pnorm=t=>{ let x=String(t).replace(/\s/g,"").replace(/[()（）]/g,"").replace(/(명|단위|개|켤레|대|벌)$/,"");
   x=x.replace(/½/g,"1/2").replace(/¼/g,"1/4").replace(/¾/g,"3/4"); if(x==="0.5") x="1/2"; if(x==="0.25") x="1/4";
