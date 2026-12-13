@@ -1,4 +1,8 @@
+<meta charset="utf-8">
 <title>빈칸 노트</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1c2331">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -142,6 +146,7 @@ legend{font-weight:700;margin-bottom:6px;padding:0}
 .hide .card-s:not(.show) .b.g{text-decoration:none;cursor:pointer}
 .gt{border:0;background:none;padding:0;font:inherit;color:inherit;text-decoration:underline dotted var(--c);text-underline-offset:3px;text-decoration-thickness:1.5px;cursor:help}
 #gloss{border:0;padding:0;border-radius:16px;background:var(--card);color:var(--ink);width:min(520px,calc(100vw - 32px));box-shadow:0 18px 50px rgba(0,0,0,.28)}
+.off-st{display:inline-block;margin-left:6px;font-size:.78rem;font-weight:700;color:var(--ok);border:1px solid var(--ok);border-radius:99px;padding:0 8px}
 .yr{gap:10px}
 .qtb{font-family:var(--body);margin:0 0 10px;font-size:.88rem;font-weight:400;line-height:1.4}
 .qtb-c{font-size:.8rem;color:var(--muted);font-weight:700;margin-bottom:4px}
@@ -152,6 +157,16 @@ legend{font-weight:700;margin-bottom:6px;padding:0}
 .inf-opt{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.82rem}.inf-opt span{color:var(--muted);font-weight:700;margin-left:4px}
 .inf-opt button{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:3px 10px;font-size:.82rem;font-weight:700}.inf-opt button[aria-pressed="true"]{background:var(--saB);border-color:var(--saB);color:#fff}
 .inf .pq{margin-top:0}
+.ed{border-color:color-mix(in srgb,var(--eng) 45%,var(--line))}
+.ed .inf-opt button[aria-pressed="true"]{background:var(--eng);border-color:var(--eng)}
+.ed-card{border:1px solid var(--line);border-left:4px solid var(--eng);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--card)}
+.ed-h{margin:0;font-weight:700}
+.ed-given{border:1.5px solid var(--ink);border-radius:8px;padding:8px 10px;font-size:.95rem;line-height:1.6}
+.ed-body{font-size:.95rem;line-height:1.75}
+.ed-mk{color:var(--eng);white-space:nowrap}
+.ed-blank{display:inline-block;min-width:4em;border-bottom:2px solid var(--ink);color:var(--eng)}
+.opts.ed-ins{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.opts.ed-ins .opt{justify-content:center;font-size:1.3rem;padding:10px 0}
+.ed-sol{margin:4px 0 0;padding-left:1.2em;font-size:.88rem;line-height:1.6}
 .ht{border-color:color-mix(in srgb,var(--hm) 45%,var(--line))}
 .ht .inf-opt button[aria-pressed="true"]{background:var(--hm);border-color:var(--hm)}
 .ht-sets{max-height:7.2em;overflow:auto}
@@ -403,7 +418,7 @@ legend{font-weight:700;margin-bottom:6px;padding:0}
   <header class="top">
     <div class="title">
       <h1><span class="mark">빈칸</span> 노트</h1>
-      <p class="sub">한국사 · 통합과학 · 통합사회 A·B · 한문 · 영어 — 맞힐수록 레벨이 올라가요</p>
+      <p class="sub">한국사 · 통합과학 · 통합사회 A·B · 한문 · 영어 — 맞힐수록 레벨이 올라가요 <span id="offline-st" class="off-st" hidden></span></p>
     </div>
     <div class="me">
       <div class="lv"><span class="lv-num" id="lv-num">1</span><span class="lv-label">LV</span></div>
@@ -426,6 +441,7 @@ legend{font-weight:700;margin-bottom:6px;padding:0}
     <section class="panel yr" id="hk-year" hidden></section>
     <section class="panel inf" id="sa-inf" hidden></section>
     <section class="panel inf ht" id="hm-test" hidden></section>
+    <section class="panel inf ed" id="eng-drill" hidden></section>
     <div class="panel">
       <div class="row">
         <div class="grow"><select id="study-unit" aria-label="단원 선택"></select></div>
@@ -3275,7 +3291,7 @@ $("#tl-h").onchange=renderTL;
 function renderStudySubjects(){ const box=$("#study-subjects"); box.innerHTML="";
   SUBJECTS.forEach(s=>box.appendChild(subjChip(s,s.id===st.sub,()=>{ st.sub=s.id; st.unit=0; renderStudy(); }))); }
 function renderStudy(){
-  renderStudySubjects(); renderYear(); renderInf(); renderHt(); const sub=SUBJ[st.sub]; if(st.unit>=sub.units.length) st.unit=0;
+  renderStudySubjects(); renderYear(); renderInf(); renderHt(); renderEd(); const sub=SUBJ[st.sub]; if(st.unit>=sub.units.length) st.unit=0;
   const sel=$("#study-unit"); sel.innerHTML=sub.units.map((u,i)=>{ const s=unitStat(sub.id,i); const done=s.acc!==null && s.acc>=.8 && s.tried>=s.n/2;
     return `<option value="${i}">${done?"✔ ":""}${esc(u.t)}</option>`; }).join(""); sel.value=st.unit;
   const u=sub.units[st.unit];
@@ -3302,6 +3318,67 @@ function renderStudy(){
   $("#prev-unit").disabled=st.unit===0; $("#next-unit").disabled=st.unit===sub.units.length-1;
   store.set("bn-study",st);
 }
+/* ───────── 영어 빈칸·문장 삽입 집중 훈련 (모의고사 지문, 22번 제외) ───────── */
+const ED_SRC=ENG.map((p,i)=>({p,i,txt:PS[`${p.y}-${p.n}`]||""})).filter(x=>x.p.n!==22 && x.txt);
+const edSplit=t=>t.split(/(?<=[.!?]["”’)]?)\s+(?=[A-Z"“‘(])/);
+const ED_CONN=[["However","역접(앞과 반대)"],["But","역접(앞과 반대)"],["Yet","역접(앞과 반대)"],["Still","양보(그래도)"],["Even so","양보(그렇다 하더라도)"],["Instead","대안(대신에)"],["In contrast","대조(그와 대조적으로)"],["For example","예시(예를 들어)"],["In fact","강조·첨가(사실은)"],["In other words","재진술(다시 말해)"],["As a result","결과(그 결과)"],["So","결과(그래서)"],["Therefore","결론(그러므로)"],["Similarly","유사(마찬가지로)"],["Meanwhile","전환(한편)"],["In addition","첨가(게다가)"]];
+const ED_CAT=c=>(ED_CONN.find(x=>x[0]===c)||[c,""])[1].replace(/\(.*$/,"");
+const ED_CUES=[["However","앞 내용과 반대 → 앞에는 반대되는 주장이 와야 해요"],["But","앞 내용과 반대"],["Yet","앞 내용과 반대"],["Instead","앞의 것 대신 → 앞에 부정되거나 거절된 내용"],["For example","예시 → 앞에 일반적인 주장"],["For instance","예시 → 앞에 일반적인 주장"],["As a result","결과 → 앞에 원인"],["So","결과 → 앞에 원인"],["Therefore","결론 → 앞에 근거"],["In contrast","대조 → 앞에 비교 대상"],["Similarly","유사 → 앞에 비슷한 사례"],["In other words","재진술 → 앞 문장을 쉽게 다시 말함"],["In fact","강조 → 앞 내용을 더 강하게 뒷받침"],["Still","양보 → 앞에 불리한 사실"],["Even so","양보 → 앞에 불리한 사실"],["Meanwhile","전환 → 다른 쪽 이야기"],["Also","첨가 → 앞에 비슷한 내용"],["This","지시어 This → 바로 앞에 가리키는 대상이 있어야 해요"],["These","지시어 These → 앞에 복수의 대상"],["Such","Such → 앞에 그런 예가 나와야 해요"],["That","지시어 That → 앞에 가리키는 내용"],["It ","대명사 It → 앞에 가리키는 명사"],["They","대명사 They → 앞에 복수 명사"],["His","소유격 His → 앞에 그 사람이 등장"],["Her","소유격 Her → 앞에 그 사람이 등장"],["Their","소유격 Their → 앞에 그 사람들이 등장"],["The ","정관사 The → 앞에서 이미 언급된 대상일 가능성"]];
+function edCue(t){ const f=ED_CUES.find(([w])=>t.startsWith(w)); const inner=ED_CUES.filter(([w])=>w.length>4 && t.includes(" "+w.toLowerCase()+" ")).slice(0,1); return f?`'${f[0].trim()}'로 시작 → ${f[1]}`:(inner.length?`문장 안 '${inner[0][0].toLowerCase()}' → ${inner[0][1]}`:"주어진 문장의 핵심어가 앞뒤 어느 문장과 이어지는지(같은 대상·말 바꾸기) 확인하세요"); }
+let ed=Object.assign({open:true,kind:"mix",year:"all",right:0,total:0,streak:0,best:0}, store.get("bn-ed",{})), edQ=null;
+const saveEd=()=>store.set("bn-ed",ed);
+function edPool(){ return ED_SRC.filter(x=>ed.year==="all"||String(x.p.y)===ed.year); }
+function edIns(){ const src=pick(edPool()), S=edSplit(src.txt); if(S.length<4) return null;
+  const t=1+Math.floor(Math.random()*(S.length-1)), given=S[t], R=S.filter((_,i)=>i!==t), slots=R.length; // 슬롯 g: R[g-1] 뒤 (1..slots)
+  const correct=t; let start=Math.max(1,Math.min(correct-Math.floor(Math.random()*5), slots-4)); if(slots<5) start=1;
+  const marks=[]; for(let g=start; g<start+5 && g<=slots; g++) marks.push(g);
+  const CIRC5=["①","②","③","④","⑤"];
+  let body=""; R.forEach((x,i)=>{ body+=esc(x)+" "; const gi=marks.indexOf(i+1); if(gi>=0) body+=`<b class="ed-mk">( ${CIRC5[gi]} )</b> `; });
+  return {kind:"ins",src,given,head:"글의 흐름으로 보아, 주어진 문장이 들어가기에 가장 적절한 곳은?",given_html:esc(given),body,opts:marks.map((g,i)=>CIRC5[i]),ans:marks.indexOf(correct),
+    sol:[edCue(given),`앞 문장: ${R[correct-1]}`,correct<R.length?`뒷 문장: ${R[correct]}`:"(글의 마지막 문장)",`정답 ${CIRC5[marks.indexOf(correct)]}: 앞 문장 다음, 뒷 문장 앞에 들어가야 흐름이 자연스러워요.`]}; }
+function edBl(){ const src=pick(edPool()), b=src.p.bl; if(!b) return null; const opts=shuffle(b.slice(1));
+  return {kind:"bl",src,head:"다음 빈칸에 들어갈 말로 가장 적절한 것은?",body:esc(b[0]).replace("______",'<b class="ed-blank">______</b>'),opts,ans:opts.indexOf(b[1]),
+    sol:["정답: "+b[1],"글의 흐름: "+(src.p.topic||""),...(src.p.pt||[]).slice(0,3)]}; }
+function edWord(){ const pool=edPool(); for(let k=0;k<40;k++){ const src=pick(pool), S=edSplit(src.txt), ws=shuffle(src.p.w.slice());
+    for(const [e,kr] of ws){ const stem=e.toLowerCase().slice(0,Math.max(4,e.length-2)); const sent=S.find(x=>x.toLowerCase().includes(stem)); if(!sent) continue;
+      const m=sent.match(new RegExp("\\b"+stem.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"[a-z]*","i")); if(!m) continue;
+      const others=shuffle(src.p.w.filter(([x])=>x!==e)).slice(0,4).map(([x])=>x); if(others.length<4) continue;
+      const opts=shuffle([e].concat(others));
+      return {kind:"word",src,head:"문맥상 빈칸에 들어갈 단어로 가장 적절한 것은? (형태는 바뀔 수 있어요)",body:esc(sent.replace(m[0],"\u0000")).replace("\u0000",'<b class="ed-blank">______</b>'),opts,ans:opts.indexOf(e),
+        sol:[`정답: ${e} (${kr}) — 지문에서는 '${m[0]}'`,"빈칸 앞뒤 단어와 어울리는지, 문장 전체의 뜻이 통하는지 확인하세요.",...src.p.w.filter(([x])=>opts.includes(x)&&x!==e).map(([x,k])=>`${x}: ${k}`)]}; } }
+  return null; }
+function edConn(){ const items=[]; edPool().forEach(src=>{ const S=edSplit(src.txt); S.forEach((x,i)=>{ if(!i) return; const c=ED_CONN.find(([w])=>x.startsWith(w+",")||x.startsWith(w+" ")); if(c) items.push({src,S,i,c:c[0]}); }); });
+  if(!items.length) return null; const it=pick(items), cat=ED_CAT(it.c);
+  const others=shuffle(ED_CONN.filter(([w])=>ED_CAT(w)!==cat)).reduce((a,[w])=>{ if(a.length<4 && !a.some(x=>ED_CAT(x)===ED_CAT(w))) a.push(w); return a; },[]);
+  const opts=shuffle([it.c].concat(others)); const cur=it.S[it.i].slice(it.c.length).replace(/^,?\s*/,"");
+  return {kind:"conn",src:it.src,head:"빈칸에 들어갈 연결어로 가장 적절한 것은?",body:`${esc(it.S[it.i-1])} <b class="ed-blank">______</b>, ${esc(cur)}`,opts,ans:opts.indexOf(it.c),
+    sol:[`정답: ${it.c} → ${(ED_CONN.find(x=>x[0]===it.c)||["",""])[1]}`,"앞 문장과 뒤 문장의 관계(반대·예시·결과·추가)를 먼저 정하고 연결어를 고르세요.",...opts.filter(o=>o!==it.c).map(o=>`${o}: ${(ED_CONN.find(x=>x[0]===o)||["",""])[1]}`)]}; }
+function edMake(){ const K={ins:edIns,bl:edBl,word:edWord,conn:edConn}; const order=ed.kind==="mix"?["ins","ins","ins","bl","bl","word","word","conn"]:[ed.kind];
+  for(let k=0;k<20;k++){ const q=K[pick(order)](); if(q && q.ans>=0) return q; } return null; }
+function renderEd(){ const box=$("#eng-drill"); if(st.sub!=="eng"&&st.sub!=="voc"){ box.hidden=true; return; } box.hidden=false;
+  const head=`<div class="inf-top"><div><h2>빈칸·문장 삽입 집중 훈련</h2><p class="help">맞힌 문제 <b>${ed.right}</b> / ${ed.total} · 연속 <b>${ed.streak}</b> · 최고 연속 ${ed.best} · 모의고사 지문 28개(22번 제외)로 문제가 계속 새로 나와요</p></div><button class="btn sm" type="button" data-ed="fold">${ed.open?"접기":"펼치기"}</button></div>`;
+  if(!ed.open){ box.innerHTML=head; return; }
+  if(!edQ) edQ=edMake(); const Q=edQ, KN={ins:"문장 삽입",bl:"빈칸 추론",word:"빈칸 (문맥 어휘)",conn:"빈칸 (연결어)"};
+  const opt=`<div class="inf-opt"><span>유형</span>${[["mix","섞기"],["ins","문장 삽입"],["bl","빈칸 추론"],["word","문맥 어휘"],["conn","연결어"]].map(([k,n])=>`<button type="button" data-kind="${k}" aria-pressed="${ed.kind===k}">${n}</button>`).join("")}<span>지문</span>${[["all","전체"],["2025","2025"],["2026","2026"]].map(([k,n])=>`<button type="button" data-year="${k}" aria-pressed="${ed.year===k}">${n}</button>`).join("")}</div>`;
+  if(!Q){ box.innerHTML=head+opt+`<p class="help">이 조건으로 만들 수 있는 문제가 없어요. 다른 유형을 골라 주세요.</p>`; return; }
+  box.innerHTML=head+opt+`<div class="ed-card"><div class="ht-k">${KN[Q.kind]} · ${Q.src.p.y} 10월 ${Q.src.p.n}번 「${esc(Q.src.p.t)}」</div><p class="ed-h">${esc(Q.head)}</p>
+    ${Q.kind==="ins"?`<div class="ed-given">${Q.given_html}</div>`:""}<div class="ed-body" lang="en">${Q.body}</div>
+    <div class="opts${Q.kind==="ins"?" ed-ins":""}">${Q.opts.map((o,i)=>`<button class="opt" type="button" data-o="${i}" lang="en">${Q.kind==="ins"?`<span>${esc(o)}</span>`:`<span class="n">${i+1}</span><span>${esc(o)}</span>`}</button>`).join("")}</div>
+    <div class="ed-fb" aria-live="polite"></div><button class="btn primary" type="button" data-ed="next">다음 문제</button></div>`; }
+$("#eng-drill").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; const box=$("#eng-drill");
+  if(b.dataset.kind){ ed.kind=b.dataset.kind; edQ=null; saveEd(); renderEd(); return; }
+  if(b.dataset.year){ ed.year=b.dataset.year; edQ=null; saveEd(); renderEd(); return; }
+  const a=b.dataset.ed;
+  if(a==="fold"){ ed.open=!ed.open; saveEd(); renderEd(); return; }
+  if(a==="next"){ edQ=edMake(); renderEd(); box.scrollIntoView({block:"start",behavior:"smooth"}); return; }
+  if(b.dataset.o!==undefined && edQ && !edQ.done){ const Q=edQ, ok=+b.dataset.o===Q.ans; Q.done=true; ed.total++;
+    box.querySelectorAll(".opts .opt").forEach((x,i)=>{ if(i===Q.ans) x.classList.add("right"); }); if(!ok) b.classList.add("wrong");
+    if(ok){ ed.right++; ed.streak++; ed.best=Math.max(ed.best,ed.streak); sfx("ok"); gain(3,b); } else { ed.streak=0; sfx("no"); shake(b); }
+    saveEd(); box.querySelector(".ed-fb").innerHTML=`<div class="fb ${ok?"ok":"no"}"><strong>${ok?"정답!":"틀렸어요"}</strong><ol class="ed-sol">${Q.sol.filter(Boolean).map(x=>`<li>${esc(x)}</li>`).join("")}</ol></div>`;
+    const h=box.querySelector(".inf-top .help"); if(h) h.innerHTML=`맞힌 문제 <b>${ed.right}</b> / ${ed.total} · 연속 <b>${ed.streak}</b> · 최고 연속 ${ed.best} · 모의고사 지문 28개(22번 제외)로 문제가 계속 새로 나와요`; }
+});
+$("#eng-drill").addEventListener("keydown",e=>{ if(/^[1-5]$/.test(e.key)){ const o=$("#eng-drill").querySelectorAll(".opts .opt")[+e.key-1]; if(o){ e.preventDefault(); o.click(); } } });
+
 /* ───────── 한자 테스트: 한자 ↔ 훈음, 성어 ↔ 독음 (4지선다, 무한 반복) ───────── */
 const HT={"groups": {"기초 한자 · 숫자": [["一", "한 일"], ["二", "두 이"], ["三", "석 삼"], ["四", "넉 사"], ["五", "다섯 오"], ["六", "여섯 륙|여섯 육"], ["七", "일곱 칠"], ["八", "여덟 팔"], ["九", "아홉 구"], ["十", "열 십"], ["百", "일백 백"], ["千", "일천 천"], ["萬", "일만 만"]], "기초 한자 · 자연과 우주": [["天", "하늘 천"], ["地", "땅 지"], ["日", "날 일|해 일"], ["月", "달 월"], ["火", "불 화"], ["水", "물 수"], ["木", "나무 목"], ["金", "쇠 금"], ["土", "흙 토"], ["山", "뫼 산"], ["川", "내 천"], ["江", "강 강"], ["海", "바다 해"], ["風", "바람 풍"], ["雨", "비 우"]], "기초 한자 · 인간과 신체": [["人", "사람 인"], ["生", "날 생"], ["死", "죽을 사"], ["心", "마음 심"], ["身", "몸 신"], ["手", "손 수"], ["足", "발 족"], ["耳", "귀 이"], ["目", "눈 목"], ["口", "입 구"], ["鼻", "코 비"], ["肉", "고기 육"], ["力", "힘 력|힘 역"]], "기초 한자 · 가족과 사회": [["父", "아비 부"], ["母", "어미 모"], ["兄", "형 형"], ["弟", "아우 제"], ["子", "아들 자"], ["女", "여자 녀|계집 녀"], ["友", "벗 우"], ["王", "임금 왕"], ["民", "백성 민"], ["國", "나라 국"], ["家", "집 가"]], "기초 한자 · 학습과 행위": [["學", "배울 학"], ["習", "익힐 습"], ["文", "글월 문|글 문"], ["字", "글자 자"], ["見", "볼 견"], ["聞", "들을 문"], ["問", "물을 문"], ["知", "알 지"], ["行", "다닐 행|갈 행"]], "기초 한자 · 공간과 방향": [["東", "동녘 동"], ["西", "서녘 서"], ["南", "남녘 남"], ["北", "북녘 북"], ["上", "윗 상|위 상"], ["中", "가운데 중"], ["下", "아래 하"], ["左", "왼 좌"], ["右", "오른 우|오른쪽 우"], ["前", "앞 전"], ["後", "뒤 후"], ["內", "안 내"], ["外", "바깥 외"]], "기초 한자 · 상태와 가치": [["大", "큰 대"], ["小", "작을 소"], ["多", "많을 다"], ["少", "적을 소"], ["長", "길 장"], ["短", "짧을 단"], ["正", "바를 정"], ["不", "아닐 불|아닐 부"], ["明", "밝을 명"], ["暗", "어두울 암"], ["善", "착할 선"], ["惡", "악할 악"], ["眞", "참 진"], ["美", "아름다울 미"], ["義", "옳을 의"]], "기초 한자 · 동물": [["牛", "소 우"], ["馬", "말 마"], ["羊", "양 양"], ["犬", "개 견"], ["鳥", "새 조"], ["魚", "물고기 어"], ["貝", "조개 패"], ["龍", "용 룡|용 용"], ["虎", "범 호"]], "기초 한자 · 의식주와 도구": [["衣", "옷 의"], ["食", "먹을 식|밥 식"], ["住", "살 주"], ["刀", "칼 도"], ["車", "수레 거|수레 차"], ["書", "글 서"], ["竹", "대 죽"], ["門", "문 문"]], "기초 한자 · 계절과 시간": [["春", "봄 춘"], ["夏", "여름 하"], ["秋", "가을 추"], ["冬", "겨울 동"], ["時", "때 시"], ["間", "사이 간"], ["新", "새 신"], ["古", "옛 고"], ["過", "지날 과"], ["去", "갈 거"], ["現", "나타날 현|이제 현"], ["在", "있을 재"], ["未", "아닐 미"], ["來", "올 래"]], "예시 한자 · 형성 문자 예시": [["淸", "맑을 청"], ["情", "뜻 정"], ["晴", "갤 청"], ["請", "청할 청"], ["精", "정할 정|정밀할 정"], ["泳", "헤엄칠 영"], ["詠", "읊을 영"], ["花", "꽃 화"], ["貨", "재물 화"], ["想", "생각 상"], ["霜", "서리 상"], ["箱", "상자 상"], ["飽", "배부를 포"], ["泡", "물거품 포"], ["姓", "성씨 성"], ["性", "성품 성"], ["星", "별 성"], ["賞", "상줄 상"], ["常", "항상 상"], ["堂", "집 당"], ["當", "마땅 당"], ["黨", "무리 당"]], "예시 한자 · 회의·지사 예시": [["休", "쉴 휴"], ["男", "사내 남|남자 남"], ["林", "수풀 림"], ["炎", "불꽃 염"], ["看", "볼 간"], ["取", "가질 취"], ["名", "이름 명"], ["尖", "뾰족할 첨"], ["寸", "마디 촌"], ["甘", "달 감"], ["本", "근본 본"]], "예시 한자 · 부수 이름": [["厂", "기슭 엄"], ["疒", "병 녁"], ["又", "또 우"], ["糸", "가는 실 멱|실 사"], ["穴", "구멍 혈"], ["宀", "집 면"], ["虫", "벌레 충"], ["隹", "새 추"], ["彳", "걸을 척"], ["辶", "갈 착|쉬엄쉬엄 갈 착"], ["頁", "머리 혈"], ["皿", "그릇 명"], ["攵", "칠 복"], ["歹", "부서진 뼈 알|뼈 앙상할 알"], ["网", "그물 망"], ["廴", "길게 걸을 인|걸을 인"]]}, "idiom": [["焚書坑儒", "분서갱유"], ["指鹿爲馬", "지록위마"], ["破釜沈舟", "파부침주"], ["約法三章", "약법삼장"], ["良藥苦口", "양약고구"], ["錦衣還鄕", "금의환향"], ["沐猴而冠", "목후이관"], ["袴下之辱", "과하지욕"], ["一飯千金", "일반천금"], ["國士無雙", "국사무쌍"], ["背水之陣", "배수지진"], ["四面楚歌", "사면초가"], ["捲土重來", "권토중래"], ["兎死狗烹", "토사구팽"], ["多多益善", "다다익선"], ["蝸角之爭", "와각지쟁"], ["狐假虎威", "호가호위"], ["橘化爲枳", "귤화위지"], ["臥薪嘗膽", "와신상담"], ["龜鑑", "귀감"], ["溫故知新", "온고지신"], ["知彼知己", "지피지기"], ["見利思義", "견리사의"], ["殺身成仁", "살신성인"], ["桑田碧海", "상전벽해"], ["苛政猛於虎", "가정맹어호"], ["五十步百步", "오십보백보"], ["畫龍點睛", "화룡점정"], ["磨斧作針", "마부작침"], ["烏飛梨落", "오비이락"], ["鷄肋", "계륵"], ["白眉", "백미"], ["壓卷", "압권"], ["登龍門", "등용문"], ["似而非", "사이비"], ["群鷄一鶴", "군계일학"], ["囊中之錐", "낭중지추"], ["毛遂自薦", "모수자천"], ["畫蛇添足", "화사첨족"], ["刻舟求劍", "각주구검"], ["守株待兎", "수주대토"], ["脣亡齒寒", "순망치한"], ["愚公移山", "우공이산"], ["塞翁之馬", "새옹지마"], ["螳螂拒轍", "당랑거철"], ["羊頭狗肉", "양두구육"], ["螢雪之功", "형설지공"], ["上善若水", "상선약수"], ["無用之用", "무용지용"], ["胡蝶之夢", "호접지몽"]]};
 let ht=Object.assign({open:true,mode:"mix",sets:Object.keys(HT.groups).filter(k=>k.startsWith("기초")),idiom:false,wrongOnly:false,right:0,total:0,streak:0,best:0,wrong:{}}, store.get("bn-ht",{})), htQ=null;
@@ -3819,4 +3896,12 @@ document.addEventListener("keydown",e=>{ if(G || !run || run.answered || $("#qui
 /* ───────── 시작 ───────── */
 saveWrong(); renderMe(); renderStudy(); renderSetup(); renderGameSetup();
 const startTab=store.get("bn-tab","study"); go(TABS[startTab]?startTab:"study");
+
+/* 와이파이 없이도 열리게: 한 번 접속하면 서비스 워커가 페이지를 기기에 저장 */
+(function(){ const st=document.getElementById("offline-st");
+  const show=t=>{ if(st){ st.textContent=t; st.hidden=false; } };
+  if(!("serviceWorker" in navigator) || !/^https?:$/.test(location.protocol)){ if(location.protocol==="file:") show("파일로 열림 · 인터넷 없이 사용 가능"); return; }
+  navigator.serviceWorker.register("sw.js").then(()=>navigator.serviceWorker.ready).then(()=>show("오프라인 준비 완료 ✓")).catch(()=>{});
+  window.addEventListener("offline",()=>show("오프라인 모드 · 그대로 공부할 수 있어요"));
+})();
 </script>
